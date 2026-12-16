@@ -11,6 +11,10 @@ import { HealthResolver } from './health.resolver.js';
       driver: ApolloDriver,
       autoSchemaFile: 'schema.gql',
       sortSchema: true,
+      formatError: (err) => ({
+        message: err.message,
+        extensions: { code: err.extensions?.code ?? 'INTERNAL_SERVER_ERROR' },
+      }),
     }),
   ],
   controllers: [AppController],
