@@ -23,7 +23,8 @@
     "dev": "nest start --watch",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "node scripts/seed.js"
   },
   "dependencies": {
     "@apollo/server": "^5.5.4",
