@@ -2,7 +2,7 @@
 
 ## 요구 사항
 
-- Node.js 24+
+- Node.js 24
 - pnpm 12.29.0 (`packageManager`로 고정, `corepack enable` 권장)
 - Docker Desktop (실행 중이어야 함)
 
