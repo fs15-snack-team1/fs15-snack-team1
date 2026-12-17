@@ -1,8 +1,6 @@
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
 import { HealthResolver } from './health.resolver.js';
 import { AuthModule } from './common/auth/auth.module.js';
 import type { Request, Response } from 'express';
