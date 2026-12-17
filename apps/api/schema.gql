@@ -3,5 +3,8 @@
 # ------------------------------------------------------
 
 type Query {
+  adminOnly: String!
+  devToken(role: String!): String!
   health: String!
+  whoami: String!
 }
