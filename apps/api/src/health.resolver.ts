@@ -7,6 +7,7 @@ import {
   CurrentUser,
   type AuthUser,
 } from './common/auth/auth.decorators.js';
+import { AppError, ErrorCode } from './common/app-error.js';
 
 @Resolver()
 export class HealthResolver {
@@ -20,8 +21,9 @@ export class HealthResolver {
 
   @Public()
   @Query(() => String)
-  devToken(@Args('role') role: string) {
-    return this.jwt.sign({ sub: 'test-user-id', role });
+  devToken(@Args('userId') userId:string, @Args('role') role: string) {
+      if (process.env.NODE_ENV === 'production') throw new AppError(ErrorCode.NOT_FOUND, 'Not found');
+    return this.jwt.sign({ sub: userId, role });
   }
 
   @RequireAuth()

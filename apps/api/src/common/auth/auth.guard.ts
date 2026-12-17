@@ -1,8 +1,7 @@
 import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { ErrorCode } from '@zest/shared';
-import { AppError } from '../app-error.js';
+import { AppError, ErrorCode } from '../app-error.js';
 import { AUTH_RULE, getRequest, type AuthRule, type AuthUser } from './auth.decorators.js';
 
 @Injectable()
