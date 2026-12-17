@@ -38,7 +38,6 @@ import { UserModule } from './user/user.module.js';
       },
     }),
   ],
-  controllers: [AppController],
-  providers: [AppService, HealthResolver],
+  providers: [HealthResolver],
 })
 export class AppModule {}
