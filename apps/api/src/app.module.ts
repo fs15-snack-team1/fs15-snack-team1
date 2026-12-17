@@ -6,10 +6,14 @@ import { AppService } from './app.service.js';
 import { HealthResolver } from './health.resolver.js';
 import { AuthModule } from './common/auth/auth.module.js';
 import type { Request, Response } from 'express';
+import { DbModule } from './db/db.module.js';
+import { UserModule } from './user/user.module.js';
 
 @Module({
   imports: [
     AuthModule,
+    DbModule,
+    UserModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: 'schema.gql',
@@ -18,10 +22,20 @@ import type { Request, Response } from 'express';
         req,
         res,
       }),
-      formatError: (err) => ({
-        message: err.message,
-        extensions: { code: err.extensions?.code ?? 'INTERNAL_SERVER_ERROR' },
-      }),
+      formatError: (err) => {
+        const code = err.extensions?.code as string | undefined;
+        const known = code && code !== 'INTERNAL_SERVER_ERROR';
+        if (!known) console.error(err);
+        return {
+          message: known ? err.message : '서버 오류가 발생했습니다.',
+          extensions: {
+            code: known ? code : 'INTERNAL_SERVER_ERROR',
+            ...(err.extensions?.fieldErrors
+              ? { fieldErrors: err.extensions.fieldErrors }
+              : {}),
+          },
+        };
+      },
     }),
   ],
   controllers: [AppController],
