@@ -49,7 +49,7 @@
 | `FR-EXP-05` | EXP | 표준 역량 태그 AI 자동 추천 및 직접 선택 | **P0** | `tags`, `experience_tags` |
 | `FR-EXP-06` | EXP | 자격증·어학 스펙 및 만료일(30일 D-day) 관리 | **P1** | `certifications` |
 | `FR-EXP-04` | EXP | 포트폴리오 텍스트 기반 STAR 경험 추출 | **P2** | `experiences` |
-| `FR-JOB-05` | JOB | 비회원·회원 공개 채용 공고 열람 및 내 지원함 담기 | **P0** | `external_job_postings`, `job_postings`, `applications` |
+| `FR-JOB-05` | JOB | 비회원·회원 공개 채용 공고 열람(P0는 `SEED` 기반) 및 내 지원함 담기 | **P0** | `external_job_postings`, `job_postings`, `applications` |
 | `FR-JOB-01` | JOB | 채용 공고 URL 본문 추출(SSRF 방어) 및 직접 붙여넣기 | **P0** | `job_postings` |
 | `FR-JOB-02` | JOB | AI 공고 파싱·직무 분류·검수 저장 및 지원 건/마감일 연동 | **P0** | `job_postings`, `applications`, `application_schedules` |
 | `FR-JOB-03` | JOB | 공고 대비 역량 갭 분석 (적합도·6축 레이더·요건 진단·추천) | **P0** | `job_gap_analyses` |
@@ -60,7 +60,7 @@
 | `FR-CL-03` | CL | AI 환각·과장 자동 점검 및 본문 변경(Stale) 판별 | **P1** | `cover_letter_fact_checks` |
 | `FR-APP-01` | APP | 지원 상태 7단계 단방향 상태 머신·종료 잠금·이력 메모 | **P0** | `applications`, `application_status_histories` |
 | `FR-APP-02` | APP | 지원 현황 칸반 보드·리스트 뷰 및 단계별 건수 통계 | **P0** | `applications` |
-| `FR-APP-03` | APP | 8종 전형 일정 관리(일시 미정 허용), 통합 대시보드·캘린더·D-day | **P0** | `application_schedules`, `certifications` |
+| `FR-APP-03` | APP | 8종 전형 일정 관리(일시 미정 허용), 통합 대시보드·캘린더·D-day | **P0** | `application_schedules` *(P1 합류: `certifications`)* |
 | `FR-APP-04` | APP | 확정 전형 일정 외부 캘린더(`.ics`) 내보내기 | **P2** | `application_schedules` |
 | `FR-INT-01` | INT | 직무별 6직군 페르소나 AI 모의 면접 (최대 7턴, 실시간 질문 출력) | **P0** | `mock_interview_sessions`, `mock_interview_messages` |
 | `FR-INT-03` | INT | 면접 종합 피드백 리포트 및 경험·자소서 보완 화면 연결 | **P0** | `mock_interview_sessions` |
@@ -103,10 +103,10 @@
 - **포트폴리오 텍스트 추출 (P2)**: 기획서·회고록·케이스 스터디 텍스트를 붙여넣어 STAR 초안과 추천 태그를 추출합니다.
 - **출처 무결성 및 삭제 보존**: AI 출처(`INTERVIEW_CHAT`/`GITHUB`/`PORTFOLIO_TEXT`)는 서버 서명 `extractionToken`이 검증된 경우에만 기록합니다. 경험 단건 삭제는 Soft Delete로 처리하며, 기존 자소서에 인용된 경험은 `[삭제된 경험]` 읽기 전용으로 보존합니다.
 - **표준 태그**: 활성(`is_active = true`) 표준 태그 목록 내에서만 AI 추천을 허용합니다(초기 시드·추천 상한은 `OPEN-02`). 사용 중인 태그는 물리 삭제를 차단하고 비활성화로만 관리합니다.
-- **내 스펙 관리 (P1)**: 시험·자격명, 발급 기관(`issuer`), 등급·점수, 취득일, 만료일만 관리하며 개인 식별용 등록번호는 수집하지 않습니다. 만료일 30일 이내 스펙은 통합 대시보드 D-day에 연동합니다(만료일 없는 자격증은 일정 미생성).
+- **내 스펙 관리 (P1)**: 시험·자격명, 발급 기관(`issuer`), 등급·점수, 취득일, 만료일만 관리하며 개인 식별용 등록번호는 수집하지 않습니다. 만료일 30일 이내 스펙은 통합 대시보드 D-day에 연동합니다(만료일 없는 자격증은 일정 미생성). *(P0 전형 일정/대시보드는 `application_schedules`만으로 독립 동작하며, 자격증 D-day는 P1 구현 시 합류합니다.)*
 
 ### 4.3 공고 · 역량 갭 분석 (JOB)
-- **공개 공고 열람 (`FR-JOB-05`) 및 확장 피드 (`FR-JOB-04`, P2)**: `external_job_postings`를 통해 비회원과 회원 모두 공개 채용 공고를 탐색할 수 있습니다(공공 API `MSIT`/`NARA_ILTER`/`CLEANEYE`/`WORK24`/선택 `ALIO`, 연동 범위 축소 시 `SEED` 공고 병행). 외부 채용 플랫폼 바로가기 링크 허브는 `P2`로 함께 제공합니다. 회원이 공개 공고를 내 지원함에 담으면 원본 영향 없이 개인 공고와 관심(`INTERESTED`) 단계 지원 건을 생성합니다.
+- **공개 공고 열람 (`FR-JOB-05`) 및 확장 피드 (`FR-JOB-04`, P2)**: `external_job_postings`를 통해 비회원과 회원 모두 공개 채용 공고를 탐색할 수 있습니다. **P0 공개 공고 열람(`FR-JOB-05`)은 `SEED` 시드 공고만으로 완결하며, 외부 공공 채용 API 연동(`MSIT`/`NARA_ILTER`/`CLEANEYE`/`WORK24`/선택 `ALIO`)은 P2(`FR-JOB-04`)에서 확장합니다.** 외부 채용 플랫폼 바로가기 링크 허브는 `P2`로 함께 제공합니다. 회원이 공개 공고를 내 지원함에 담으면 원본 영향 없이 개인 공고와 관심(`INTERESTED`) 단계 지원 건을 생성합니다.
 - **개인 공고 등록 및 파싱**: URL 본문 추출(SSRF 방어, 타임아웃·길이 상한은 `OPEN-03`) 또는 본문 직접 붙여넣기로 입력받아 기업명·포지션·직군·요구 기술·주요 업무·자격 요건·우대 사항·마감일을 AI 파싱합니다. 검수 저장 시 개인 공고와 지원 건을 **1:1로 생성**하고, 유효한 서류 마감일이 있으면 `DOC_DEADLINE` 전형 일정을 자동 생성합니다. 개인 등록 공고는 타인·비회원에게 공개하지 않습니다.
 - **역량 갭 분석**: 지원 건당 최신 분석 1건을 캐시하며 종합 적합도(`0~100`), 6축 레이더 비교, 필수·우대 요건별 충족 근거 및 방어 가이드, 적합 경험 추천을 제공합니다(채점 기준은 `OPEN-05`). 등록된 스펙이 있으면 함께 참고하고 없으면 경험만으로 분석합니다. 경험·태그·스펙·공고가 수정되면 입력 해시 비교를 통해 재분석 필요(`isStale`) 상태를 표시합니다.
 
