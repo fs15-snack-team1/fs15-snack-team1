@@ -1,8 +1,6 @@
 {
   "name": "zest",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
@@ -10,11 +8,12 @@
     "check-types": "turbo check-types",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "turbo test"
+    "test": "turbo test",
+    "prepare": "husky"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
+  },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
@@ -25,6 +24,8 @@
   "packageManager": "pnpm@12.29.0",
   "type": "module",
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.10.3",
     "turbo": "^2.11.14",
     "typescript": "~6.0.3"
