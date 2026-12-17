@@ -4,7 +4,16 @@
 
 type Query {
   adminOnly: String!
-  devToken(role: String!): String!
+  devToken(role: String!, userId: String!): String!
   health: String!
+  me: User!
   whoami: String!
+}
+
+type User {
+  email: String!
+  id: ID!
+  nickname: String!
+  preferredCategory: String!
+  role: String!
 }
