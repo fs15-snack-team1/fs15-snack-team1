@@ -8,7 +8,10 @@ export class UserRepository {
   constructor(@Inject(DB) private db: Db) {}
 
   async findActiveById(id: string) {
-    const [row] = await this.db.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt)));
+    const [row] = await this.db
+      .select()
+      .from(users)
+      .where(and(eq(users.id, id), isNull(users.deletedAt)));
     return row;
   }
 }

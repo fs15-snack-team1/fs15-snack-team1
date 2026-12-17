@@ -8,7 +8,8 @@ export class UserService {
 
   async getMe(userId: string) {
     const user = await this.repo.findActiveById(userId);
-    if (!user) throw new AppError(ErrorCode.NOT_FOUND, '사용자를 찾을 수 없습니다.');
+    if (!user)
+      throw new AppError(ErrorCode.NOT_FOUND, '사용자를 찾을 수 없습니다.');
     return user;
   }
 }

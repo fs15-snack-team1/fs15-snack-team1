@@ -12,7 +12,8 @@ export type Db = NodePgDatabase<typeof schema>;
   providers: [
     {
       provide: DB,
-      useFactory: (): Db => drizzle(new Pool({ connectionString: env.DATABASE_URL }), { schema }),
+      useFactory: (): Db =>
+        drizzle(new Pool({ connectionString: env.DATABASE_URL }), { schema }),
     },
   ],
   exports: [DB],

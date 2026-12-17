@@ -1,8 +1,15 @@
-import { SetMetadata, createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import {
+  SetMetadata,
+  createParamDecorator,
+  type ExecutionContext,
+} from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 
 export type AuthRule = 'public' | 'auth' | 'user' | 'admin';
-export interface AuthUser { id: string; role: 'USER' | 'ADMIN' }
+export interface AuthUser {
+  id: string;
+  role: 'USER' | 'ADMIN';
+}
 
 export const AUTH_RULE = 'authRule';
 export const Public = () => SetMetadata(AUTH_RULE, 'public');
@@ -17,5 +24,6 @@ export function getRequest(ctx: ExecutionContext) {
 }
 
 export const CurrentUser = createParamDecorator(
-  (_: unknown, ctx: ExecutionContext): AuthUser | undefined => getRequest(ctx).user,
+  (_: unknown, ctx: ExecutionContext): AuthUser | undefined =>
+    getRequest(ctx).user,
 );

@@ -1,9 +1,9 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 
 allowBuilds:
-  "@apollo/protobufjs": true
+  '@apollo/protobufjs': true
   esbuild: true
   sharp: false
   unrs-resolver: false

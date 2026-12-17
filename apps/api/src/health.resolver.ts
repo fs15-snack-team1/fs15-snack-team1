@@ -15,8 +15,9 @@ export class HealthResolver {
 
   @Public()
   @Query(() => String)
-  devToken(@Args('userId') userId:string, @Args('role') role: string) {
-      if (process.env.NODE_ENV === 'production') throw new AppError(ErrorCode.NOT_FOUND, 'Not found');
+  devToken(@Args('userId') userId: string, @Args('role') role: string) {
+    if (process.env.NODE_ENV === 'production')
+      throw new AppError(ErrorCode.NOT_FOUND, 'Not found');
     return this.jwt.sign({ sub: userId, role });
   }
 }
