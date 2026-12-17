@@ -22,7 +22,7 @@ pnpm dev
 ```
 
 - web: http://localhost:3000
-- api: http://localhost:4000/graphql (Apollo Sandbox)
+- api: http://localhost:4000/graphql 
 - DB 보기: `pnpm --filter api db:studio`
 
 ## 인증 테스트 (개발용)
@@ -51,3 +51,11 @@ query {
   }
 }
 ```
+
+## 개발 가이드
+
+### DataLoader (목록 N+1 방지)
+
+- 목록의 연관 필드는 DataLoader로 조회해요.
+- loader는 `apps/api/src/common/loaders/loader.factory.ts`의 `create()`에 추가해요. 요청마다 새로 생성되니 직접 `new` 하지 마세요.
+- resolver에서는 `@Context() ctx: GqlContext`로 받아 `ctx.loaders.xxx.load(id)`로 써요. 예시는 `userById`를 참고하세요.
