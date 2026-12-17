@@ -3,11 +3,9 @@
 # ------------------------------------------------------
 
 type Query {
-  adminOnly: String!
   devToken(role: String!, userId: String!): String!
   health: String!
   me: User!
-  whoami: String!
 }
 
 type User {
