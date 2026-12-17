@@ -6,6 +6,7 @@
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "dev": { "cache": false, "persistent": true, "dependsOn": ["^build"] },
-    "lint": {}
+    "lint": {},
+    "check-types": { "dependsOn": ["^build"] }
   }
 }
