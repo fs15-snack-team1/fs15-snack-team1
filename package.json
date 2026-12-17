@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "lint": "turbo lint"
+    "lint": "turbo lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "keywords": [],
   "author": "",
@@ -21,6 +23,7 @@
   "packageManager": "pnpm@12.29.0",
   "type": "module",
   "devDependencies": {
+    "prettier": "^3.10.3",
     "turbo": "^2.11.14",
     "typescript": "~6.0.3"
   }

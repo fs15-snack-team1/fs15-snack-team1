@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+drizzle
+pnpm-lock.yaml
+apps/api/schema.gql
+apps/web/src/gql
+apps/web/next-env.d.ts
