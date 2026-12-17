@@ -224,6 +224,9 @@ importers:
       '@zest/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      dataloader:
+        specifier: ^2.2.3
+        version: 2.2.3
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
