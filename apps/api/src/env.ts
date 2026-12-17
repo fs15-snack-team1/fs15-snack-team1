@@ -11,6 +11,9 @@ const schema = z.object({
   DATABASE_URL: z.url(),
   WEB_URL: z.url(),
   JWT_ACCESS_SECRET: z.string().min(32),
+  ADMIN_EMAILS: z.string().default(''),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
 });
 
 export const env = schema.parse(process.env);
