@@ -22,7 +22,7 @@ pnpm dev
 ```
 
 - web: http://localhost:3000
-- api: http://localhost:4000/graphql 
+- api: http://localhost:4000/graphql
 - DB 보기: `pnpm --filter api db:studio`
 
 ## 인증 테스트 (개발용)

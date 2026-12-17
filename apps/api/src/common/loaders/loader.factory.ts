@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import DataLoader from 'dataloader';
-import {
-  UserRepository,
-  type UserRow,
-} from '../../user/user.repository.js';
+import { UserRepository, type UserRow } from '../../user/user.repository.js';
 
 @Injectable()
 export class LoaderFactory {
