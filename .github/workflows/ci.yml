@@ -21,3 +21,9 @@ jobs:
       - run: git diff --exit-code
       - run: pnpm check-types
       - run: pnpm build
+      - run: pnpm test
+      - run: pnpm --filter api test:e2e
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgres://zest:zest@localhost:5432/zest
+          JWT_ACCESS_SECRET: ci-test-secret-at-least-32-characters-long
