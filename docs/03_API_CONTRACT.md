@@ -30,7 +30,7 @@
 | 가드 | 허용 대상 | 필수 서버 검증 규칙 |
 | :--- | :--- | :--- |
 | `@public` | `GUEST`, `USER`, `ADMIN` | 인증 토큰이 있으면 `ctx.user` 주입(`isMine`, `importedApplicationId` 계산용), 없어도 통과 |
-| `@requireAuth` | `USER`, `ADMIN` | 유효한 `accessToken` + `users.deleted_at IS NULL` 확인 (`me`, `tags` 조회 전용) |
+| `@requireAuth` | `USER`, `ADMIN` | 유효한 `accessToken` + `users.deleted_at IS NULL` 확인 (`me` 조회 전용) |
 | `@requireUser` | `USER` 전용 | `ctx.user.role === 'USER'` 강제 (**`ADMIN` 접근 시 `FORBIDDEN`**) + 모든 쿼리에 `user_id = ctx.user.id` 조건 강제 |
 | `@requireAdmin` | `ADMIN` 전용 | `ctx.user.role === 'ADMIN'` 강제 (`GUEST` → `UNAUTHENTICATED`, `USER` → `FORBIDDEN`) |
 | `@requireAiConsent` | AI 동의 완료 `USER` | `@requireUser` + `users.ai_consent_at IS NOT NULL` + 최신 `ai_consent_version` 일치 확인 (불충족 시 `AI_CONSENT_REQUIRED`) |
@@ -1315,6 +1315,19 @@ type Mutation {
 - **고정 `UID` 규약**: 각 `VEVENT`는 수정 후 재내보내기 시 외부 캘린더에서 중복 생성되지 않도록 일정 ID 기반 불변 `UID`(예: `<schedule.id>@zest`)를 유지합니다.
 - **응답**: `Content-Type: text/calendar; charset=utf-8`, `Content-Disposition: attachment; filename="zest-schedules.ics"`.
 
+### 4.5 스트림 시작 전 에러 HTTP 상태 매핑 (REST / SSE 공통)
+SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP 응답으로 반환하며, 바디는 `{ "code": "...", "message": "..." }` 형식을 따릅니다.
+
+| HTTP 상태 | 에러 코드 (`code`) |
+| :---: | :--- |
+| `400` | `VALIDATION_ERROR` |
+| `401` | `UNAUTHENTICATED` |
+| `403` | `FORBIDDEN`, `AI_CONSENT_REQUIRED`, `APPLICATION_CLOSED` |
+| `404` | `NOT_FOUND` |
+| `409` | `CONFLICT` |
+| `429` | `AI_QUOTA_EXCEEDED` |
+| `502` | `AI_UPSTREAM_ERROR` |
+
 ---
 
 ## 5. 공유 Zod 스키마 명세 (`packages/shared/src/ai-schemas.ts`)
@@ -1498,12 +1511,14 @@ export const MockInterviewFeedbackReportSchema = z.object({
    - `APPLIED` 이상 최초 진입 시 `applied_at = COALESCE(applied_at, now())`, 종료 3상태 진입 시 `closed_at = now()` 설정 + `application_status_histories` INSERT.
 4. **자소서 출처 번호 단조 증가 (`updateCoverLetterExperiences` / `generateCoverLetterDraft`)**:
    - 부분 추가 시 기존 `(cover_letter_id, experience_id)`의 `citation_number`는 절대 변경하지 않으며, 신규 경험만 `UPDATE cover_letters SET next_citation_number = next_citation_number + $newCount WHERE id = $id RETURNING next_citation_number`로 원자적 번호 할당.
-   - `isFullRegeneration = true`일 때만 `cover_letter_experiences`를 `1..N`으로 재구성하고 `next_citation_number = N + 1`로 재설정.
+   - `isFullRegeneration = true`일 때만 `cover_letter_experiences`를 `1..N`으로 재구성하고 `next_citation_number = N + 1`로 재설정. 재번호는 기존 출처 매핑을 `DELETE`한 뒤 `1..N`으로 `INSERT`하며, `UPDATE`로 재번호하지 않습니다.
+   - **문항 순서 변경 (`updateCoverLetter.questionOrder`)**: `UNIQUE(application_id, question_order)` 충돌을 피하기 위해 한 트랜잭션에서 대상 문항들을 임시값으로 1차 `UPDATE`한 뒤 최종값으로 2차 `UPDATE`합니다. 임시값은 `CHECK (question_order >= 1)`을 지키도록 양수 오프셋(예: 현재 최대값 + 1000)을 사용합니다.
 5. **갭 분석 Stale 해시 (`analysis_input_hash`)**:
    - `SHA-256(JSON.stringify({ experiences: sortedActiveExpIdUpdatedAt, expTags: sortedUserExpTagIdAxis, certifications: sortedCertIdUpdatedAt, jobPostingUpdatedAt }))`.
    - `updateExperience`에서 태그만 바뀌어도 `experiences.updated_at = now()`를 함께 갱신해 `isStale: true`가 즉시 반영되도록 보장.
 6. **Soft Delete 유령 데이터 차단 & 커뮤니티 서버 마스킹**:
    - `schedules`, `dashboardSummary`, `.ics`, `mockInterviewSessions`, `mockInterviewSession` 조회는 모두 `INNER JOIN applications a ON ... AND a.deleted_at IS NULL` 필수.
+   - `deleteJobPosting` / `deleteApplication`은 `job_postings`와 1:1 연결된 `applications`를 한 트랜잭션에서 함께 Soft Delete합니다.
    - P2 커뮤니티의 일반 조회(`posts`, `post`)는 `author_id`를 절대 직렬화하지 않으며, `visibility = 'HIDDEN'` 또는 댓글 `deleted_at IS NOT NULL`일 때 DB 원문 대신 마스킹 문자열을 반환.
 7. **SSRF 방어 (`extractJobPostingUrl`)**:
    - `http:`/`https:` 외 스킴 차단 → 호스트 DNS 해석 IP 전수 검사(`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.169.254/32`, `0.0.0.0/8`, `::1`, `fc00::/7`, `fe80::/10` 차단) → 리다이렉트 자동 추적 비활성(`redirect: 'manual'`) 후 매 홉마다 동일 DNS/IP 재검증(최대 3홉).

@@ -1,7 +1,7 @@
 # Zest 데이터베이스 설계서 (ERD & Schema Specification)
 
 - **프로젝트**: `Zest`
-- **DBMS / ORM**: `PostgreSQL 16+` / `Drizzle ORM (drizzle-orm/pg-core)` + `drizzle-kit`
+- **DBMS / ORM**: `PostgreSQL 18.3` / `Drizzle ORM (drizzle-orm/pg-core)` + `drizzle-kit`
 - **문서 버전**: `v1.0`
 - **단일 소스 운영 원칙 (SSOT)**:
   - 1주차 설계 확정 시점에는 **3장 상세 테이블 명세표**를 전체 제약(`ON DELETE`, `CHECK`, Partial Index)의 기준 문서로 삼고, 1장 Mermaid와 별도 시각화 파일(`ERD.dbml`, `ERD_viewer.html`)을 보조 자료로 활용합니다 *(PostgreSQL 전용 Partial Index·`CHECK` 식은 표와 Drizzle 스키마에서 관리)*.
@@ -334,7 +334,7 @@ erDiagram
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 내 공고 ID |
 | `user_id` | `uuid` | N | `FK -> users.id ON DELETE RESTRICT`, Partial `INDEX(user_id, source_url) WHERE source_url IS NOT NULL AND deleted_at IS NULL` | 등록 사용자 (활성 공고 대상 중복 체크) |
-| `external_job_id` | `uuid` | Y | `FK -> external_job_postings.id ON DELETE SET NULL` | 공공 피드 담기 원본 참조 |
+| `external_job_id` | `uuid` | Y | `FK -> external_job_postings.id ON DELETE SET NULL`, **Partial Unique**: `UNIQUE(user_id, external_job_id) WHERE external_job_id IS NOT NULL AND deleted_at IS NULL` | 공공 피드 담기 원본 참조 |
 | `company_name` / `position_title` | `varchar(150)` | N | - | 기업명 / 포지션명 |
 | `role_category` | `job_role_category` | N | `'DEV'` | 직무 분류 (`DEV`/`PM`/`DESIGN`/`DATA`/`QA`/`ETC`) |
 | `source_url` / `raw_content` | `varchar(500)` / `text` | Y / N | - | 참고 링크 / 공고 원문 텍스트 |
@@ -370,7 +370,7 @@ erDiagram
 | 컬럼명 | 타입 | Null | 기본값 / 제약 | 설명 |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 일정 ID |
-| `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX` | 지원 건 ID (**대시보드·캘린더·`.ics` 조회 시 항상 `JOIN applications ... AND applications.deleted_at IS NULL` 필수**) |
+| `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX`, **Partial Unique**: `UNIQUE(application_id) WHERE schedule_type = 'DOC_DEADLINE'` | 지원 건 ID (**대시보드·캘린더·`.ics` 조회 시 항상 `JOIN applications ... AND applications.deleted_at IS NULL` 필수**) |
 | `user_id` | `uuid` | N | `FK -> users.id ON DELETE CASCADE`, `INDEX(user_id, scheduled_at)` | 캘린더 고속 조회용 (서비스 계층에서 `applications.user_id` 일치 강제) |
 | `schedule_type` | `schedule_type` | N | - | 전형 일정 유형 |
 | `title` | `varchar(150)` | N | - | 일정 제목 |
@@ -406,7 +406,7 @@ erDiagram
 | `include_spaces` | `boolean` | N | `true` | 공백 포함 여부 |
 | `content` | `text` | N | `''` | 자소서 답변 본문 (`[출처: 경험N]` 마커를 단일 소스로 파싱) |
 | `next_citation_number` | `integer` | N | `1`, `CHECK (next_citation_number >= 1)` | 출처 번호 단조 증가 카운터 (`UPDATE ... RETURNING`으로 원자적 발급해 끝번호 삭제 후 재사용·동시성 충돌 방지, AI 초안 전면 재생성 시 `N + 1`로 재설정) |
-| `is_ai_draft` | `boolean` | N | `true` | `AI 초안` 배지 플래그 |
+| `is_ai_draft` | `boolean` | N | `false` | `AI 초안` 배지 플래그 (AI 초안 생성(SSE / `generateCoverLetterDraft`) 시 `true`로 설정) |
 | `generation_count` | `integer` | N | `0` | 생성/재생성 횟수 |
 | `created_at` / `updated_at` | `timestamptz` | N | `now()` | 생성 / 수정 시각 |
 

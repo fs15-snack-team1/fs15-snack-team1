@@ -18,7 +18,7 @@
 | **프론트엔드** | `Next.js` · `Tailwind CSS` | API 요청·응답은 `GraphQL Code Generator` 생성 타입만 사용 |
 | **백엔드 / HTTP** | `NestJS` · `Express` 어댑터 | `Resolver/Controller` → 도메인 `Service` → `Repository` 계층 분리 |
 | **일반 API / 스트리밍** | `GraphQL Code-First` (`POST /graphql`) · `REST + SSE` (`POST /api/stream/...`) | 목록 N+1은 요청 단위 `DataLoader` 적용, Express SSE 연결 종료 처리 필수 |
-| **DB / 마이그레이션** | `PostgreSQL 16+` · `Drizzle ORM` · `drizzle-kit` | 생성 SQL 검토 후 Git 커밋 및 PostgreSQL 검증 |
+| **DB / 마이그레이션** | `PostgreSQL 18.3` · `Drizzle ORM` · `drizzle-kit` | 생성 SQL 검토 후 Git 커밋 및 PostgreSQL 검증 |
 | **공유 검증 스키마** | `Zod` (`packages/shared/src/ai-schemas.ts`) | DB `jsonb` · GraphQL · AI 입출력 단일 스키마 유지 |
 | **AI 모델** | `Claude Haiku 5.5` (`ANTHROPIC_MODEL`, 기본 `claude-haiku-5-5`) | Structured Output + 서버 Zod 검증, 모델 ID 하드코딩 금지 |
 | **컨테이너 / CI** | `Docker` · `Docker Compose` | CI에서 앱별 `turbo prune <workspace> --docker` + 멀티 스테이지 이미지 빌드 |
