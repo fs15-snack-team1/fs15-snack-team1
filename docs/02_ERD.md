@@ -14,7 +14,9 @@
    - GitHub OAuth는 `user:email` 스코프로 `primary & verified` 이메일을 확보하며, Google 로그인 사용자도 `users.github_username` 입력으로 Public 레포지토리 PR·이슈 추출이 가능합니다 *(OAuth 본인 검증 여부는 `source_metadata.isVerifiedOwner`로 구분)*.
    - **관리자(`ADMIN`) 역할 분리**: `ADMIN`은 관리자 콘솔 업무(표준 태그 관리, AI 운영 로그, 신고 처리) 전용이며 개인 취업 준비 워크스페이스 기능과 분리합니다. 관리자도 동일한 소셜 로그인으로 인증하고 환경변수(`ADMIN_EMAILS`) 또는 DB 시드로 역할을 부여합니다.
 3. **삭제 정책 구분 (활성 사용자 Soft Delete vs 회원 탈퇴 시 개인 데이터 파기)**:
-   - **활성 사용자의 단건 삭제**: `experiences`, `job_postings`, `applications`, `posts`, `comments`는 `deleted_at` Soft Delete로 처리해 기존 자소서 출처(`[삭제된 경험]` 읽기 전용)와 관리자 신고 증거를 보존합니다. *(단, `applications` 삭제 시 대시보드·캘린더·면접 조회는 반드시 `applications.deleted_at IS NULL` 조인을 강제해 유령 일정을 차단합니다.)*
+   - **활성 사용자의 단건 삭제**: `experiences`, `job_postings`, `applications`, `posts`, `comments`는 `deleted_at` Soft Delete로 처리해 기존 자소서 출처(`[삭제된 경험]` 읽기 전용)와 관리자 신고 증거를 보존합니다.
+   - **개인 공고·지원 건 연동 삭제**: `job_postings`와 1:1로 연결된 `applications`의 `deleted_at`을 동일 트랜잭션에서 함께 설정합니다. 삭제 요청을 시작한 도메인의 Service가 트랜잭션을 관리하고 상대 도메인은 동일 컨텍스트를 사용합니다. Soft Delete로 FK의 `ON DELETE CASCADE`는 실행되지 않으므로 상태 변경 이력과 자동·수동 전형 일정은 DB에 보존합니다. 공고 마감일 자체를 제거하는 경우의 자동 일정 물리 삭제는 별도 유스케이스입니다(`03_API_CONTRACT.md` 6장).
+   - 삭제된 지원 건의 하위 일정·갭 분석·자소서·면접 등에는 상위 `applications.deleted_at IS NULL` 조회 조건을 적용합니다(접근 규약은 `03_API_CONTRACT.md` 2.1·6장). 동일 공개 공고를 재등록하면 새 개인 공고와 새 지원 건 ID를 생성하고 이전 하위 데이터를 승계하지 않습니다. 공개 원본 공고 및 독립 경험은 보존하며, 갭 분석·CL·INT 종속 데이터의 물리 보존·파기 세부 정책은 `OPEN-12`에서 관리합니다.
    - **회원 탈퇴 트랜잭션 (단일 트랜잭션 실행 순서)**:
      1. `oauth_accounts`, `refresh_tokens` **하드 삭제** → 탈퇴한 Google/GitHub 계정으로 동일 소셜 재가입 100% 허용
      2. 소유자 외 열람할 수 없는 개인 콘텐츠 **하드 삭제** (`RESTRICT` FK 준수 순서: `applications`[`CASCADE`로 `status_histories`, `schedules`, `gap_analyses`, `cover_letters`, `fact_checks`, `mock_interview_*` 연쇄 삭제] → `job_postings` → `experiences`[`CASCADE`로 `experience_tags` 삭제] → `certifications`)
@@ -155,6 +157,17 @@ erDiagram
         timestamptz applied_at
         timestamptz closed_at
         timestamptz deleted_at
+    }
+
+    APPLICATION_SCHEDULES {
+        uuid id PK
+        uuid application_id FK
+        uuid user_id FK
+        enum schedule_type
+        timestamptz scheduled_at
+        timestamptz ends_at
+        boolean is_auto_generated
+        boolean is_completed
     }
 
     JOB_GAP_ANALYSES {
@@ -334,7 +347,7 @@ erDiagram
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 내 공고 ID |
 | `user_id` | `uuid` | N | `FK -> users.id ON DELETE RESTRICT`, Partial `INDEX(user_id, source_url) WHERE source_url IS NOT NULL AND deleted_at IS NULL` | 등록 사용자 (활성 공고 대상 중복 체크) |
-| `external_job_id` | `uuid` | Y | `FK -> external_job_postings.id ON DELETE SET NULL`, **Partial Unique**: `UNIQUE(user_id, external_job_id) WHERE external_job_id IS NOT NULL AND deleted_at IS NULL` | 공공 피드 담기 원본 참조 |
+| `external_job_id` | `uuid` | Y | `FK -> external_job_postings.id ON DELETE SET NULL`, **Partial Unique**: `UNIQUE(user_id, external_job_id) WHERE external_job_id IS NOT NULL AND deleted_at IS NULL` | 공공 피드 담기 원본 참조 (지원 종료 상태도 삭제 전까지 유일성 적용) |
 | `company_name` / `position_title` | `varchar(150)` | N | - | 기업명 / 포지션명 |
 | `role_category` | `job_role_category` | N | `'DEV'` | 직무 분류 (`DEV`/`PM`/`DESIGN`/`DATA`/`QA`/`ETC`) |
 | `source_url` / `raw_content` | `varchar(500)` / `text` | Y / N | - | 참고 링크 / 공고 원문 텍스트 |
@@ -350,10 +363,10 @@ erDiagram
 | `user_id` | `uuid` | N | `FK -> users.id ON DELETE RESTRICT` | 지원자 ID |
 | `job_posting_id` | `uuid` | N | `UNIQUE`, `FK -> job_postings.id ON DELETE RESTRICT` | 연결 공고 (1:1) |
 | `current_status` | `application_status` | N | `'INTERESTED'` | 현재 지원 단계 |
-| `applied_at` / `closed_at` | `timestamptz` | Y | - | 지원 완료 / 종료 확정 시각 |
+| `applied_at` / `closed_at` | `timestamptz` | Y | - | 지원 완료 / 종료 확정 시각 (종료 상태 정정 시 `closed_at = NULL`, 전이 규약은 `03_API_CONTRACT.md` 6장) |
 | `notes` | `text` | Y | - | 메모 |
 | `created_at` / `updated_at` | `timestamptz` | N | `now()` | 생성 / 수정 시각 |
-| `deleted_at` | `timestamptz` | Y | - | Soft Delete (하위 일정·면접 조회 시 반드시 `deleted_at IS NULL` 조인 강제) |
+| `deleted_at` | `timestamptz` | Y | - | Soft Delete (개인 공고 연동 삭제 및 하위 데이터 보존·조회 조건은 핵심 설계 원칙 3) |
 | **인덱스** | - | - | `INDEX(user_id, current_status)` / Partial `INDEX(user_id) WHERE deleted_at IS NULL` | 칸반 보드·대시보드 고속 조회 |
 
 #### `application_status_histories`
@@ -362,7 +375,7 @@ erDiagram
 | `id` | `uuid` | N | `PK` | 이력 ID |
 | `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX` | 지원 건 ID |
 | `from_status` | `application_status` | Y | - | 이전 상태 (최초 생성 시 `NULL`) |
-| `to_status` | `application_status` | N | - | 변경 상태 |
+| `to_status` | `application_status` | N | - | 변경 상태 (최초 `INTERESTED`, 종료 상태 정정도 기존 이력을 유지하고 새 행으로 추가) |
 | `memo` | `text` | Y | - | 회고/메모 |
 | `changed_at` | `timestamptz` | N | `now()` | 전이 시각 |
 
@@ -370,12 +383,13 @@ erDiagram
 | 컬럼명 | 타입 | Null | 기본값 / 제약 | 설명 |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `uuid` | N | `PK` | 일정 ID |
-| `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX`, **Partial Unique**: `UNIQUE(application_id) WHERE schedule_type = 'DOC_DEADLINE'` | 지원 건 ID (**대시보드·캘린더·`.ics` 조회 시 항상 `JOIN applications ... AND applications.deleted_at IS NULL` 필수**) |
+| `application_id` | `uuid` | N | `FK -> applications.id ON DELETE CASCADE`, `INDEX`, **Partial Unique** (`uq_application_auto_deadline`): `UNIQUE(application_id) WHERE is_auto_generated = TRUE AND schedule_type = 'DOC_DEADLINE'` | 지원 건 ID (자동 마감 일정 최대 1건, 수동 서류 마감 일정은 유일성 적용 제외. **대시보드·캘린더·`.ics` 조회 시 항상 `JOIN applications ... AND applications.deleted_at IS NULL` 필수**) |
 | `user_id` | `uuid` | N | `FK -> users.id ON DELETE CASCADE`, `INDEX(user_id, scheduled_at)` | 캘린더 고속 조회용 (서비스 계층에서 `applications.user_id` 일치 강제) |
 | `schedule_type` | `schedule_type` | N | - | 전형 일정 유형 |
 | `title` | `varchar(150)` | N | - | 일정 제목 |
 | `scheduled_at` / `ends_at` | `timestamptz` | Y / Y | `CHECK (ends_at IS NULL OR (scheduled_at IS NOT NULL AND scheduled_at <= ends_at))` | 시작 / 종료 일시 (일시 미정 일정은 `scheduled_at IS NULL` 허용; 월간 캘린더·D-day·`.ics` 내보내기는 `scheduled_at IS NOT NULL` 필터링 후 미정 일정 별도 표시) |
 | `location_or_link` / `memo` | `varchar(500)` / `text` | Y | - | 장소·링크 / 메모 |
+| `is_auto_generated` | `boolean` | N | `false`, `CHECK (NOT is_auto_generated OR (schedule_type = 'DOC_DEADLINE' AND scheduled_at IS NOT NULL))` (`chk_auto_deadline`) | 공고 마감일 연동 자동 일정 여부. 자동 일정은 `DOC_DEADLINE` 및 시작 일시 필수. 수동 일정은 `false` (수동 서류 마감 일정 포함) |
 | `is_completed` | `boolean` | N | `false` | 완료 여부 |
 | `created_at` / `updated_at` | `timestamptz` | N | `now()` | 생성 / 수정 시각 |
 
