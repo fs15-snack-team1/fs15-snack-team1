@@ -1,0 +1,80 @@
+language: ko-KR
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: ['^main$']
+    ignore_title_keywords: ['WIP', '[skip review]']
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!**/dist/**'
+    - '!**/.next/**'
+    - '!**/.turbo/**'
+    - '!**/coverage/**'
+    - '!apps/web/src/gql/**'
+    - '!apps/web/next-env.d.ts'
+    - '!apps/api/schema.gql'
+    - '!apps/api/drizzle/meta/**'
+    - '!**/*.tsbuildinfo'
+  path_instructions:
+    - path: 'apps/api/src/**/*.ts'
+      instructions: |
+        - ESM: 상대 경로 import에 .js 확장자, __dirname 대신 import.meta.dirname.
+        - Resolver/Controller는 입출력·가드만. 업무 로직·트랜잭션은 Service, Drizzle 쿼리는 Repository. Resolver에서 DB 직접 조회 금지.
+        - 개인 리소스 쿼리는 user_id = ctx.user.id 조건 필수. 누락 시 반드시 지적.
+        - 대시보드·일정·.ics·모의면접 조회는 applications.deleted_at IS NULL 조인 필수.
+        - 가드: 데코레이터 미지정 시 USER 전용. @Public/@RequireAuth/@RequireUser/@RequireAdmin 의도와 맞는지, ADMIN이 워크스페이스에 접근하지 않는지 확인.
+        - 목록 연관 데이터는 loader.factory.ts의 요청 단위 DataLoader 사용. N+1 지적.
+        - 예외는 AppError + @zest/shared ErrorCode만 사용. 임의 문자열 에러 금지.
+        - AI 호출은 공통 Service 래퍼(동의·쿼터·Zod 검증·실패 복구·마스킹 로그) 경유. 모델명 하드코딩 금지(ANTHROPIC_MODEL).
+        - 환경변수는 src/env.ts Zod 스키마로만 접근.
+        - docs/04_DECISIONS.md 미결 임계값 하드코딩 금지.
+    - path: 'apps/api/src/db/schema/**'
+      instructions: |
+        docs/02_ERD.md와 컬럼·pgEnum·제약(UNIQUE/CHECK/ON DELETE/Partial Index)이 일치하는지 확인. 스키마 변경 시 drizzle 마이그레이션 SQL이 함께 커밋됐는지 확인.
+    - path: 'apps/api/drizzle/*.sql'
+      instructions: |
+        파괴적 변경(DROP, 타입 변경, NOT NULL 추가 시 기본값 누락)과 데이터 손실 가능성을 지적.
+    - path: 'apps/web/src/**/*.{ts,tsx}'
+      instructions: |
+        - GraphQL 응답 타입 수동 선언 금지. src/gql Codegen 산출물만 사용.
+        - TanStack Query + graphql-request: queryKey는 일관된 팩토리/배열 규칙, 변수 포함 여부 확인. mutation 후 관련 쿼리 invalidateQueries 누락 지적.
+        - Access Token은 메모리 보관만. localStorage/sessionStorage 저장 금지.
+        - SSE 스트림 중단·에러 처리(AbortController, 언마운트 정리) 확인.
+    - path: 'packages/shared/src/**'
+      instructions: |
+        ai-schemas.ts의 Zod 스키마와 errors.ts의 ErrorCode는 docs/03_API_CONTRACT.md와 일치해야 함. 필드·enum·에러 코드 불일치, 웹·서버 양쪽에 미치는 breaking change를 지적.
+    - path: '**/*.test.ts'
+      instructions: |
+        vitest 사용(vi.fn). 소유권·권한 실패 케이스 테스트 누락 시 제안.
+  tools:
+    oxc:
+      enabled: true
+    eslint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    markdownlint:
+      enabled: false
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - 'AGENTS.md'
+      - 'apps/*/AGENTS.md'
+  learnings:
+    scope: auto
+
+chat:
+  auto_reply: true
+  art: false
