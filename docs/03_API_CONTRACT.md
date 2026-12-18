@@ -35,6 +35,8 @@
 | `@requireAdmin` | `ADMIN` 전용 | `ctx.user.role === 'ADMIN'` 강제 (`GUEST` → `UNAUTHENTICATED`, `USER` → `FORBIDDEN`) |
 | `@requireAiConsent` | AI 동의 완료 `USER` | `@requireUser` + `users.ai_consent_at IS NOT NULL` + 최신 `ai_consent_version` 일치 확인 (불충족 시 `AI_CONSENT_REQUIRED`) |
 
+> **기본 규칙 및 개발 전용 예외**: 데코레이터를 생략한 Resolver/Route는 전역 `AuthGuard`에서 기본 **`@requireUser`(`'user'`)** 로 처리합니다. 개발·테스트용 `devToken` 쿼리(`@public`, `HealthResolver`)는 `NODE_ENV !== 'production'`에서만 동작하며 운영 환경에서는 `NOT_FOUND`를 반환합니다(사용법은 루트 [`README.md`](../README.md) 참고).
+
 ### 2.2 표준 에러 응답 구조 및 에러 코드 (`GraphQLError.extensions`)
 
 모든 비즈니스/검증 예외는 HTTP `200 OK`(GraphQL 표준) 내 `errors[].extensions`로 반환하며, SSE/REST 엔드포인트도 동일한 `code` 문자열을 사용합니다.
@@ -77,7 +79,9 @@
 
 ---
 
-## 3. GraphQL 스키마 전체 정의 (SDL SSOT)
+## 3. 목표 GraphQL 스키마 청사진 (Target SDL Blueprint — 구현 완료 도메인은 `apps/api/schema.gql`이 정본)
+
+> **문서 지위**: 미구현 도메인 착수 시 프론트·백엔드 간 네이밍 기준으로 사용하는 목표 청사진입니다. 이미 구현된 도메인의 유일한 정본은 [`apps/api/schema.gql`](../apps/api/schema.gql)입니다.
 
 > **페이지네이션 규약**:
 > - **대량/무한스크롤 목록**(`publicJobPostings`, `posts`[P2], `adminAiUsageLogs`, `adminUsers`, `adminReports`[P2]): 경량 커서 타입 `{ items: [T!]!, nextCursor: String, hasNextPage: Boolean! }` 사용 (`limit` 기본 20, 최대 50).
@@ -1247,6 +1251,7 @@ type Mutation {
 ## 4. 비-GraphQL HTTP / SSE 엔드포인트 정밀 규약
 
 ### 4.1 OAuth 및 세션 토큰 Rotation (`/auth/*`)
+- **필요 환경변수** *(OAuth 착수 시 `apps/api/.env.example`에 추가)*: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` *(GitHub 공개 레포 수집 Rate Limit 완화용 `GITHUB_API_TOKEN` 선택)*
 - **OAuth 시작**: `GET /auth/{google|github}?returnTo=/jobs/123`
   - `returnTo`는 `/`로 시작하고 `//`로 시작하지 않는 내부 상대 경로만 허용(Open Redirect 차단).
 - **OAuth 콜백**: `GET /auth/{google|github}/callback`
@@ -1330,156 +1335,21 @@ SSE 스트림을 열기 전(가드·검증 단계)에 실패하면 일반 HTTP �
 
 ---
 
-## 5. 공유 Zod 스키마 명세 (`packages/shared/src/ai-schemas.ts`)
+## 5. 공유 Zod 스키마 매핑 ([`packages/shared/src/ai-schemas.ts`](../packages/shared/src/ai-schemas.ts))
 
-DB `jsonb` 컬럼 · LLM Structured Output · GraphQL Object 타입은 아래 Zod 스키마와 **100% 동일한 필드명·타입**을 유지해야 합니다.
+공유 Zod 스키마의 단일 정본(SSOT)은 [`packages/shared/src/ai-schemas.ts`](../packages/shared/src/ai-schemas.ts)입니다. DB `jsonb` 컬럼 · LLM Structured Output · GraphQL Object 타입은 해당 파일과 **100% 동일한 필드명·타입**을 유지합니다.
 
-```typescript
-import { z } from 'zod';
-
-export const CompetencyAxisSchema = z.enum([
-  'PROBLEM_ANALYSIS',
-  'DOMAIN_DESIGN',
-  'EXECUTION_QUALITY',
-  'DATA_IMPACT',
-  'COLLAB_COMM',
-  'OWNERSHIP_GROWTH',
-]);
-
-export const JobRoleCategorySchema = z.enum(['DEV', 'PM', 'DESIGN', 'DATA', 'QA', 'ETC']);
-
-// 1. experiences.tools_and_skills & source_metadata
-export const ToolsAndSkillsSchema = z.array(z.string().min(1).max(50)).max(30);
-
-export const ExperienceSourceMetadataSchema = z.object({
-  githubAuthor: z.string().optional(),
-  isVerifiedOwner: z.boolean().optional(),
-  analyzedPrCount: z.number().int().nonnegative().optional(),
-  analyzedIssueCount: z.number().int().nonnegative().optional(),
-});
-
-// 2. job_gap_analyses (radar_scores, requirement_checks, recommended_experiences)
-export const RadarAxisScoreSchema = z.object({
-  axis: CompetencyAxisSchema,
-  requiredScore: z.number().int().min(0).max(100),
-  myScore: z.number().int().min(0).max(100),
-});
-
-export const RequirementCheckSchema = z.object({
-  requirementType: z.enum(['REQUIRED', 'PREFERRED']),
-  requirementText: z.string().min(1),
-  isMet: z.boolean(),
-  evidenceSummary: z.string().min(1),
-  relatedExperienceId: z.string().uuid().nullable(),
-  defenseGuide: z.string().nullable(),
-});
-
-export const RecommendedExperienceItemSchema = z.object({
-  experienceId: z.string().uuid(),
-  matchScore: z.number().int().min(0).max(100),
-  reason: z.string().min(1),
-});
-
-export const JobGapAnalysisResultSchema = z.object({
-  overallFitScore: z.number().int().min(0).max(100),
-  radarScores: z.array(RadarAxisScoreSchema).length(6),
-  requirementChecks: z.array(RequirementCheckSchema),
-  recommendedExperiences: z.array(RecommendedExperienceItemSchema),
-});
-
-// 3. cover_letter_fact_checks.warnings (P1)
-export const FactCheckWarningSchema = z.object({
-  targetSentence: z.string().min(1),
-  warningType: z.enum([
-    'UNVERIFIED_ROLE',
-    'UNVERIFIED_SKILL',
-    'EXAGGERATED_METRIC',
-    'UNSUPPORTED_CLAIM',
-  ]),
-  reason: z.string().min(1),
-  relatedExperienceId: z.string().uuid().nullable(),
-  suggestionGuide: z.string().min(1),
-});
-
-// 4. mock_interview_sessions.context_snapshot
-export const InterviewContextSnapshotSchema = z.object({
-  jobPosting: z.object({
-    companyName: z.string(),
-    positionTitle: z.string(),
-    roleCategory: JobRoleCategorySchema,
-    requiredSkills: z.array(z.string()),
-    mainTasks: z.array(z.string()),
-    qualifications: z.array(z.string()),
-    preferredQualifications: z.array(z.string()),
-  }),
-  gapAnalysis: z
-    .object({
-      overallFitScore: z.number().int().min(0).max(100),
-      weakRequirements: z.array(z.string()),
-    })
-    .nullable(),
-  coverLetters: z.array(
-    z.object({
-      coverLetterId: z.string().uuid(),
-      questionOrder: z.number().int().min(1),
-      questionText: z.string(),
-      content: z.string(),
-    }),
-  ),
-  experiences: z
-    .array(
-      z.object({
-        experienceId: z.string().uuid(),
-        title: z.string(),
-        roleTitle: z.string().nullable(),
-        toolsAndSkills: z.array(z.string()),
-        situation: z.string(),
-        task: z.string(),
-        action: z.string(),
-        result: z.string(),
-      }),
-    )
-    .min(1),
-});
-
-// 5. mock_interview_messages.cited_context
-export const CitedContextSchema = z.object({
-  sourceType: z.enum(['COVER_LETTER', 'GAP_ANALYSIS', 'EXPERIENCE']),
-  sourceId: z.string().uuid().nullable(),
-  excerpt: z.string().min(1),
-});
-
-// 6. mock_interview_sessions.feedback_report
-export const MockInterviewFeedbackReportSchema = z.object({
-  overallComment: z.string().min(1),
-  starScores: z.object({
-    situation: z.number().int().min(1).max(5),
-    task: z.number().int().min(1).max(5),
-    action: z.number().int().min(1).max(5),
-    result: z.number().int().min(1).max(5),
-    overall: z.number().min(1).max(5),
-  }),
-  strengths: z.array(z.string()),
-  improvements: z.array(z.string()),
-  turnFeedbacks: z.array(
-    z.object({
-      turnNumber: z.number().int().min(1),
-      questionSummary: z.string(),
-      answerAssessment: z.string(),
-      improvementTip: z.string(),
-    }),
-  ),
-  actionItems: z.array(
-    z.object({
-      targetType: z.enum(['EXPERIENCE', 'COVER_LETTER']),
-      targetId: z.string().uuid(),
-      targetTitle: z.string(),
-      suggestion: z.string(),
-      deepLinkPath: z.string(),
-    }),
-  ),
-});
-```
+| 스키마 이름 (`@zest/shared`) | 적용 대상 (DB `jsonb` / 공용 Enum) | 비고 |
+| :--- | :--- | :---: |
+| `CompetencyAxisSchema` | 6대 역량 축 공용 Enum | P0 |
+| `JobRoleCategorySchema` | 6개 IT 직군 공용 Enum | P0 |
+| `ToolsAndSkillsSchema` | `experiences.tools_and_skills` | P0 |
+| `ExperienceSourceMetadataSchema` | `experiences.source_metadata` | P0 |
+| `RadarAxisScoreSchema`, `RequirementCheckSchema`, `RecommendedExperienceItemSchema`, `JobGapAnalysisResultSchema` | `job_gap_analyses` (`radar_scores`, `requirement_checks`, `recommended_experiences`) | P0 |
+| `FactCheckWarningSchema` | `cover_letter_fact_checks.warnings` | P1 |
+| `InterviewContextSnapshotSchema` | `mock_interview_sessions.context_snapshot` | P0 |
+| `CitedContextSchema` | `mock_interview_messages.cited_context` | P0 |
+| `MockInterviewFeedbackReportSchema` | `mock_interview_sessions.feedback_report` | P0 |
 
 ---
 
