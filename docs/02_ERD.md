@@ -377,7 +377,7 @@ erDiagram
 | `from_status` | `application_status` | Y | - | 이전 상태 (최초 생성 시 `NULL`) |
 | `to_status` | `application_status` | N | - | 변경 상태 (최초 `INTERESTED`, 종료 상태 정정도 기존 이력을 유지하고 새 행으로 추가) |
 | `memo` | `text` | Y | - | 회고/메모 |
-| `changed_at` | `timestamptz` | N | `now()` | 전이 시각 |
+| `changed_at` | `timestamptz` | N | `now()` | 전이 시각 (`now()`는 트랜잭션 시작 시각 기준이며, 정정 대상 이력 식별은 `03_API_CONTRACT.md` 6장 3번 참조) |
 
 #### `application_schedules`
 | 컬럼명 | 타입 | Null | 기본값 / 제약 | 설명 |
@@ -455,7 +455,7 @@ erDiagram
 | `current_turn` | `integer` | N | `0`, `CHECK (current_turn >= 0 AND current_turn <= max_turns)` | 완료된 질문-답변 사이클 수 *(리포트 생성 가능 여부는 `CANDIDATE` 메시지 개수로 판정)* |
 | `max_turns` | `integer` | N | `7`, `CHECK (max_turns BETWEEN 1 AND 7)` | 최대 턴 하드 리밋 |
 | `context_snapshot` | `jsonb` | N | `InterviewContextSnapshotSchema` 일치 | 세션 시작 시점 공고·갭·선택 자소서·선택 경험 고정 스냅샷 (자소서·갭 분석 미보유 시 빈 배열·`null` 허용) |
-| `feedback_report` | `jsonb` | Y | `MockInterviewFeedbackReportSchema` 일치 | 종료 후 종합 리포트 JSON (`COMPLETED` 상태에서 리포트만 실패 시 `NULL` → `regenerateMockInterviewReport`로 복구) |
+| `feedback_report` | `jsonb` | Y | `MockInterviewFeedbackReportSchema` 일치 | 종료 후 종합 리포트 JSON (리포트가 저장되기 전에는 `NULL`, `COMPLETED` 상태에서 생성 중·실패 구분 및 복구 판정은 `03_API_CONTRACT.md` 6장 11번 참조, 생성 상태 저장 구조는 `OPEN-20`에서 결정) |
 | `started_at` / `completed_at` | `timestamptz` | N / Y | `now()` / - | 시작 / 종료 시각 |
 
 #### `mock_interview_messages`

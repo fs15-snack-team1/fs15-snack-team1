@@ -22,7 +22,7 @@
 | ID | 결정 시점 | 항목 | 결정할 세부 내용 (후보 기준) | 협의 대상 | 반영 대상 SSOT |
 | :--- | :---: | :--- | :--- | :--- | :--- |
 | `OPEN-07` | JOB·APP 삭제 구현 전 | 종료된 지원 건 자체의 삭제 허용 | 종료 상태에서 `deleteApplication` / `deleteJobPosting` 예외 허용 여부 (허용 제안) | JOB·APP·CL·INT | `docs/01_SPEC.md` (4.5)<br>`docs/03_API_CONTRACT.md` (6장) |
-| `OPEN-08` | 자동 일정 구현 전 | 자동 일정 완료 관리 | 자동 일정 완료 여부 직접 변경 허용 및 공고 마감일 변경 시 기존 일정 ID·완료 상태 유지 여부 (허용·유지 제안) | JOB·APP | `docs/01_SPEC.md` (4.5)<br>`docs/03_API_CONTRACT.md` (6장) |
+| `OPEN-08` | 자동 일정 구현 전 | 자동 일정 완료 관리 | 자동 일정 완료 여부 직접 변경 허용 및 공고 마감일 변경 시 완료 상태 유지 여부 (허용·유지 제안) | JOB·APP | `docs/01_SPEC.md` (4.5)<br>`docs/03_API_CONTRACT.md` (6장) |
 | `OPEN-09` | 일정 수정 구현 전 | 자동 일정 기타 수정 가능 필드 | 제목·메모·장소/링크 등 직접 수정 가능한 필드 범위 | APP·JOB | `docs/03_API_CONTRACT.md` (3·6장) |
 | `OPEN-10` | JOB 등록 구현 전 | 직접 등록 공고의 동일 URL 처리 | 중복 안내 후 등록 허용 방향의 세부 동의 여부 및 안내·재시도 규칙 | JOB | `docs/01_SPEC.md` (4.3)<br>`docs/03_API_CONTRACT.md` (6장) |
 | `OPEN-11` | CL 환각 점검(P1) 구현 전 | 종료 상태의 신규 환각·과장 점검 | `runCoverLetterFactCheck` 신규 AI 실행 허용 범위 | CL | `docs/01_SPEC.md` (4.4)<br>`docs/03_API_CONTRACT.md` (6장) |
@@ -36,4 +36,5 @@
 | ID | 결정 시점 | 항목 | 결정할 세부 내용 | 협의 대상 | 반영 대상 SSOT |
 | :--- | :---: | :--- | :--- | :--- | :--- |
 | `OPEN-16` | 관련 API 구현 전 | 기존 오류 코드 세부 매핑 | 종료 상태에서 직전 활성 상태가 아닌 대상으로 정정하는 요청의 `APPLICATION_CLOSED` / `INVALID_STATE_TRANSITION` 선택 및 자동 일정 제한 요청의 기존 오류 코드 매핑 | APP·JOB·공통 기술 | `docs/03_API_CONTRACT.md` (2·6장) |
-| `OPEN-17` | JOB·APP·CL·INT 서비스 연동 구현 전 | 공통 검증 인터페이스와 동시성 구현 | Service 인터페이스·모듈 의존성, 구체적인 트랜잭션 컨텍스트 전달 및 잠금 대상·순서·Drizzle 적용 방식 | JOB·APP·CL·INT·공통 기술 | `docs/03_API_CONTRACT.md` (2.1·6장) |
+| `OPEN-17` | JOB·APP·CL·INT 서비스 연동 구현 전 | 공통 검증 인터페이스와 동시성 구현 | Service 인터페이스·모듈 의존성, 구체적인 트랜잭션 컨텍스트 전달 및 잠금 대상·순서·Drizzle 적용 방식, 현재 종료 상태 진입 이력을 결정적으로 식별하기 위한 이력 순서 관리·식별 방식 및 필요한 DB 구조·제약 여부 | JOB·APP·CL·INT·공통 기술 | `docs/02_ERD.md` (3.3)<br>`docs/03_API_CONTRACT.md` (2.1·6장) |
+| `OPEN-20` | 면접 리포트 생성·실패 재시도 구현 전 | 면접 리포트 생성 상태 및 복구 기술 설계 | 생성 중·실패 판정을 위한 저장 구조 및 상태 표현 방식, 동일 세션의 생성 시도 동시성 제어, 타임아웃·서버 중단 등으로 중단된 생성 작업의 실패 확인·복구 및 쿼터 정산 방식(`OPEN-13`의 지원 종료·삭제 규칙과 정합성 확인) | INT·공용 AI·공통 기술 | `docs/02_ERD.md` (3.5)<br>`docs/03_API_CONTRACT.md` (6장 11번) |
